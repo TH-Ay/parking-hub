@@ -20,7 +20,8 @@ export async function leerReglasLimite(supabase: SupabaseClient): Promise<Reglas
     supabase.from("dias_sin_limite").select("id, fecha, dia_semana, motivo").order("dia_semana").order("fecha"),
   ]);
   return {
-    general: ajuste ? Number(ajuste.valor) : REGLAS_POR_DEFECTO.general,
+    // ajustes.valor es numeric: igual que la BD, se baja al entero y nunca queda bajo 1
+    general: ajuste ? Math.max(1, Math.floor(Number(ajuste.valor))) : REGLAS_POR_DEFECTO.general,
     semanas: (semanas ?? []).map((s) => ({ id: s.id, desde: s.desde, hasta: s.hasta, maxDias: s.max_dias, motivo: s.motivo })),
     sinLimite: (dias ?? []).map((d) => ({ id: d.id, fecha: d.fecha, diaSemana: d.dia_semana, motivo: d.motivo })),
   };
@@ -36,11 +37,12 @@ export function limiteDeSemana(fecha: string, reglas: ReglasLimite): number {
   return reglas.semanas.find((s) => fecha >= s.desde && fecha <= s.hasta)?.maxDias ?? reglas.general;
 }
 
-// Cuántos días de cupo usó la persona en la semana de esa fecha (los días sin límite no cuentan)
+// Cuántos días de cupo usó la persona en la semana de esa fecha: DÍAS DISTINTOS, no filas
+// (igual que count(distinct fecha) en la BD). Los días sin límite no cuentan.
 export function usadosEnSemana(fecha: string, misFechas: string[], reglas: ReglasLimite): number {
   const lunes = lunesDe(fecha);
   const viernes = sumarDias(lunes, 4);
-  return misFechas.filter((f) => f >= lunes && f <= viernes && !diaSinLimite(f, reglas)).length;
+  return new Set(misFechas.filter((f) => f >= lunes && f <= viernes && !diaSinLimite(f, reglas))).size;
 }
 
 // Mensaje igual al de la BD

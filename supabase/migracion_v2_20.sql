@@ -12,7 +12,8 @@
 begin;
 
 -- ===== 1. Límite general en ajustes =====
-insert into public.ajustes (clave, valor) values ('max_dias_semana', 1)
+-- ajustes = (clave text primary key, valor numeric not null), creada en la v2_1
+insert into public.ajustes (clave, valor) values ('max_dias_semana', 1::numeric)
 on conflict (clave) do nothing;
 
 -- Todos los que iniciaron sesión pueden LEER esta clave (el resto de ajustes sigue solo para el admin)
@@ -97,11 +98,12 @@ language sql security definer set search_path = public stable as $$
 $$;
 
 -- Días por semana que aplican a la semana de esa fecha: rango de semanas > general (1 si falta)
+-- ajustes.valor es numeric (v2_1): se baja al entero (floor, no redondeo) y nunca queda bajo 1
 create or replace function public.limite_de_semana(p_fecha date) returns int
 language sql security definer set search_path = public stable as $$
   select coalesce(
     (select max_dias from limite_semanas where p_fecha between desde and hasta limit 1),
-    (select valor::int from ajustes where clave = 'max_dias_semana'),
+    (select greatest(1, floor(valor))::int from ajustes where clave = 'max_dias_semana'),
     1);
 $$;
 
@@ -144,7 +146,8 @@ begin
   -- Los días sin límite no se revisan y no consumen cupo.
   if not es_dia_sin_limite(new.fecha) then
     v_max := limite_de_semana(new.fecha);
-    select count(*) into v_usados from reservas
+    -- Se cuentan DÍAS DISTINTOS (no filas)
+    select count(distinct fecha) into v_usados from reservas
      where persona_id = new.persona_id and id is distinct from new.id
        and date_trunc('week', fecha) = date_trunc('week', new.fecha)
        and not es_dia_sin_limite(fecha);
