@@ -1,6 +1,6 @@
 // Disponibilidad: vista del usuario (calendario de libres + "Lo tuyo"), con datos de Supabase.
 import { Suspense } from "react";
-import VistaDisponibilidad, { type Aviso, type Reserva } from "@/components/disponibilidad/VistaDisponibilidad";
+import VistaDisponibilidad, { type Aviso, type Ocupado, type Reserva } from "@/components/disponibilidad/VistaDisponibilidad";
 import { createClient } from "@/lib/supabase/server";
 import { leerPuestos } from "@/lib/puestosBD";
 import { hoyEnChile, lunesDe, sumarDias } from "@/components/estacionamientos/fechas";
@@ -23,12 +23,14 @@ async function DisponibilidadDesdeSupabase() {
   // Reservas desde el lunes de esta semana (o ayer, si es antes): para contar el cupo semanal ya usado
   const hoy = hoyEnChile();
   const desde = [sumarDias(hoy, -1), lunesDe(hoy)].sort()[0];
-  const [datos, { data: yo }, { data: reservas }, { data: avisos }, reglas] = await Promise.all([
+  const [datos, { data: yo }, { data: reservas }, { data: avisos }, reglas, { data: ocupacion }] = await Promise.all([
     leerPuestos(supabase),
     supabase.from("personas").select("id, nombre").eq("user_id", user?.id ?? "").maybeSingle(),
     supabase.from("reservas").select("id, estacionamiento_id, persona_id, fecha").gte("fecha", desde).order("fecha"),
     supabase.from("avisos").select("id, texto").eq("leido", false).order("created_at"),
     leerReglasLimite(supabase), // límite semanal al tomar (lo edita el admin)
+    // Prestados y Rotación por día, sin nombres (migración v2_22). Si aún no se aplica, viene vacío.
+    supabase.rpc("ocupacion_publica", { p_desde: hoy, p_hasta: sumarDias(hoy, 14) }),
   ]);
   if (!datos || !yo) return <p className="text-rose-700">No se pudo cargar la disponibilidad.</p>;
 
@@ -51,6 +53,7 @@ async function DisponibilidadDesdeSupabase() {
       miFijo={datos.puestos.find((p) => p.tipo === "fijo" && p.duenoId === yo.id)?.numero ?? null}
       feriados={datos.feriados}
       reglas={reglas}
+      ocupacion={(ocupacion ?? []) as Ocupado[]}
     />
   );
 }

@@ -53,6 +53,7 @@ TheHouse tiene **20 estacionamientos** y más personas que puestos. La app reemp
 
 ### Disponibilidad (todos)
 - **Calendario** (mes, semana o día, solo de lunes a viernes) con los puestos libres en verde. Se toca uno para tomarlo.
+- También muestra cuántos puestos están **Prestados** (morado) y en **Rotación** (ámbar) cada día, **sin decir quién los tiene** y sin contar lo tuyo (función `ocupacion_publica`, migración v2_22). Son solo informativos.
 - **"Lo tuyo"**: tu fijo, préstamo o rotación (con botón "No voy" y la lista de días que liberaste), los días que tomaste (con "Soltar") y tus avisos.
 - En el teléfono, "Lo tuyo" va arriba y el calendario abajo.
 
@@ -184,11 +185,11 @@ Las reglas importantes las hace cumplir la **base de datos**: aunque alguien se 
 | `dias_sin_limite` | Días sin límite semanal: `fecha` puntual o `dia_semana` (1 = lunes … 5 = viernes), `motivo`. |
 | `secretos` | Claves internas (sin acceso desde la app). |
 
-**Funciones y triggers importantes:** `validar_reserva` (reglas al tomar), `validar_soltar` / `hora_limite_soltar` (reglas al soltar), `es_dia_sin_limite` / `limite_de_semana` (límite semanal), `validar_periodo` (reglas al programar, préstamo encima, "No voy" de rotación), `al_recuperar` (avisos y limpieza al cancelar o acortar), `libre_para_tomar`, `tiene_puesto`, `cedido`, `es_de_rotacion`, `libre_para_rotar_en`, `inicio_turno` / `fin_turno` / `mes_del_turno`, `asignar_rotacion`, `correr_rotacion`, `cambiar_persona`, `quitar_reserva`, `recordatorio_fijos`, `es_admin`, `mi_persona_id`, `hoy_chile`.
+**Funciones y triggers importantes:** `validar_reserva` (reglas al tomar), `validar_soltar` / `hora_limite_soltar` (reglas al soltar), `es_dia_sin_limite` / `limite_de_semana` (límite semanal), `validar_periodo` (reglas al programar, préstamo encima, "No voy" de rotación), `al_recuperar` (avisos y limpieza al cancelar o acortar), `libre_para_tomar`, `tiene_puesto`, `cedido`, `es_de_rotacion`, `libre_para_rotar_en`, `inicio_turno` / `fin_turno` / `mes_del_turno`, `asignar_rotacion`, `correr_rotacion`, `cambiar_persona`, `quitar_reserva`, `recordatorio_fijos`, `ocupacion_publica`, `es_admin`, `mi_persona_id`, `hoy_chile`.
 
 **Permisos (RLS):** todas las personas con sesión leen. Cada una inserta y borra solo lo suyo. El admin puede todo. **La protección real está en la base de datos**; la pantalla solo esconde botones.
 
-**Migraciones:** `supabase/migracion_v2.sql` y luego `v2_1` … `v2_21`, en orden. Cada una dice arriba qué cambia. Se aplican **a mano** en Supabase → SQL Editor → Run. `schema.sql` es la versión 1, solo como referencia histórica. Una mejora que toque reglas casi siempre necesita una migración nueva (`v2_22`, …) que **reemplaza la función completa** partiendo de su última versión.
+**Migraciones:** `supabase/migracion_v2.sql` y luego `v2_1` … `v2_22`, en orden. Cada una dice arriba qué cambia. Se aplican **a mano** en Supabase → SQL Editor → Run. `schema.sql` es la versión 1, solo como referencia histórica. Una mejora que toque reglas casi siempre necesita una migración nueva (`v2_22`, …) que **reemplaza la función completa** partiendo de su última versión.
 
 **Publicación:** cada cambio se trabaja en una **rama** (ej. `cambios-19nov`) → se prueba en `localhost:3000` (`npm run dev`) → pull request a `main` en GitHub → al unirlo, **Vercel publica solo**. Variables en Vercel: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. En local van en `.env.local` (no se sube; la plantilla está en `.env.example`).
 

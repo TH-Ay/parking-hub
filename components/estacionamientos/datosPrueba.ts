@@ -45,6 +45,16 @@ export type ReservaHora = { id: number; fecha: string; desde: string; hasta: str
 // "tomados" = Prestados: un libre que alguien tomó ese día (solo en estadoAdminEn) o un préstamo corto a una persona
 export type Zona = "fijos" | "rotacion" | "tomados" | "libres";
 
+// Colores de cada grupo (letreros del plano del admin; Disponibilidad usa los mismos para Prestados y Rotación)
+export const COLOR_ZONA: Record<Zona, string> = {
+  fijos: "bg-sky-200 text-sky-950",
+  rotacion: "bg-amber-300 text-amber-950",
+  tomados: "bg-violet-200 text-violet-950",
+  libres: "bg-emerald-200 text-emerald-950",
+};
+// Color del autito dibujado en un cajón ocupado (plano del admin y vista Día de Disponibilidad)
+export const COLOR_AUTO = { fijos: "#378add", rotacion: "#ef9f27", tomados: "#8b5cf6" } as const;
+
 // Cómo está un puesto en una fecha: en qué zona va y qué nombre se muestra
 export type EstadoDelDia = { zona: Zona; quien: string | null; deQuien?: string };
 

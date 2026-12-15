@@ -51,14 +51,14 @@ app/(app)/disponibilidad/page.tsx - Disponibilidad: lee puestos, reservas y avis
 lib/puestosBD.ts - lee puestos de Supabase y los convierte para el plano
 components/disponibilidad/VistaDisponibilidad.tsx - usuario: calendario (2/3) + "Lo tuyo" (1/3)
 components/disponibilidad/AutoViajero.tsx - autito que viaja a "Lo tuyo" al tomar
-components/disponibilidad/CalendarioDisponibles.tsx - calendario de libres: mes, semana, día
+components/disponibilidad/CalendarioDisponibles.tsx - calendario de libres: mes, semana, día (+ Prestados y Rotación, sin nombres)
 components/disponibilidad/ModalTomar.tsx - ventana "¿Quieres tomar/soltar el …?" con confirmar
 components/disponibilidad/PanelDueno.tsx - dueño o rotación: "No voy" y recuperar
 app/(app)/personas/page.tsx - página Personas: lee personas desde Supabase (solo admin)
 components/personas/VistaPersonas.tsx - lista del equipo; agrega, edita y da de baja en Supabase
 components/personas/FormPersona.tsx - ventana agregar/editar persona (correo @thehouse.cl)
 next.config.ts - configuración Next (cacheComponents, Tailwind)
-components/estacionamientos/datosPrueba.ts - modelo Puesto y estado del día (sin datos de ejemplo)
+components/estacionamientos/datosPrueba.ts - modelo Puesto, estado del día y colores de grupos (COLOR_ZONA, COLOR_AUTO)
 components/estacionamientos/AutoCenital.tsx - dibujo SVG de auto visto desde arriba
 components/estacionamientos/asfalto.ts - fondo de asfalto compartido (plano y calendario)
 components/estacionamientos/CajonEstacionamiento.tsx - un cajón: fijo, rotación, libre, sin dueño o especial

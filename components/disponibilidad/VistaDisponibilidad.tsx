@@ -8,7 +8,7 @@ import { Car, X } from "lucide-react";
 import ModalTomar from "./ModalTomar";
 import AutoViajero, { type Punto, type ViajeAuto } from "./AutoViajero";
 import PanelDueno, { type Afectado } from "./PanelDueno";
-import CalendarioDisponibles, { type Cerrado, type Libre, type Propio } from "./CalendarioDisponibles";
+import CalendarioDisponibles, { type Cerrado, type Libre, type Ocupado, type Propio } from "./CalendarioDisponibles";
 import AutoCenital from "@/components/estacionamientos/AutoCenital";
 import { ASFALTO } from "@/components/estacionamientos/asfalto";
 import { esDeRotacion, estadoEn, liberadoEn, type Liberacion, type Puesto } from "@/components/estacionamientos/datosPrueba";
@@ -98,6 +98,7 @@ function CajonTuyo({
 
 export type Reserva = { id: number; numero: string; fecha: string; persona: string; mia: boolean };
 export type Aviso = { id: number; texto: string };
+export type { Ocupado };
 
 type Props = {
   puestos: Puesto[];
@@ -107,6 +108,7 @@ type Props = {
   miFijo: string | null; // número de mi puesto fijo, si tengo
   feriados: Record<string, string>; // fecha → nombre del feriado
   reglas: ReglasLimite; // límite semanal al tomar (lo edita el admin en "Reglas de reserva")
+  ocupacion: Ocupado[]; // puestos Prestados / en Rotación por día, sin nombres (rpc ocupacion_publica)
 };
 
 export default function VistaDisponibilidad(props: Props) {
@@ -116,7 +118,7 @@ export default function VistaDisponibilidad(props: Props) {
   return <Vista hoy={hoy} {...props} />;
 }
 
-function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados, reglas }: Props & { hoy: string }) {
+function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados, reglas, ocupacion }: Props & { hoy: string }) {
   const router = useRouter();
   const supabase = createClient();
   const misTomados = reservas.filter((r) => r.mia && r.fecha >= hoy);
@@ -357,6 +359,7 @@ function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados, reglas }:
             propioEn={propioEn}
             cerradoEn={cerradoEn}
             sinLimiteEn={sinLimiteEn}
+            ocupadosEn={(f) => ocupacion.filter((o) => o.fecha === f)}
             onElegir={(p, f) => abrir("tomar", p, [f])}
           />
         </div>

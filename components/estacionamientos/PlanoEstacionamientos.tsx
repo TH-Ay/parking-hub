@@ -16,7 +16,7 @@ import ReglasReserva from "./ReglasReserva";
 import type { ReglasLimite } from "@/lib/limiteSemanal";
 import { useRol } from "@/lib/rol";
 import { accionesBD, type PersonaBD } from "./accionesBD";
-import { esDeRotacion, estadoAdminEn, estadoEn, programadoDe, type Asignacion, type Liberacion, type Puesto, type Zona } from "./datosPrueba";
+import { COLOR_ZONA, esDeRotacion, estadoAdminEn, estadoEn, programadoDe, type Asignacion, type Liberacion, type Puesto, type Zona } from "./datosPrueba";
 
 const sinSuscripcion = () => () => {};
 
@@ -49,10 +49,10 @@ export default function PlanoEstacionamientos(props: Props) {
 }
 
 const ZONAS: { zona: Zona; letra: string; color: string; titulo: string; subtitulo: string }[] = [
-  { zona: "fijos", letra: "F", color: "bg-sky-200 text-sky-950", titulo: "Fijos", subtitulo: "Con su dueño" },
-  { zona: "rotacion", letra: "R", color: "bg-amber-300 text-amber-950", titulo: "Rotación", subtitulo: "Por la lista de espera (o esperándola)" },
-  { zona: "tomados", letra: "P", color: "bg-violet-200 text-violet-950", titulo: "Prestados", subtitulo: "Alguien lo tiene prestado ese día" },
-  { zona: "libres", letra: "L", color: "bg-emerald-200 text-emerald-950", titulo: "Libres", subtitulo: "Disponibles para tomar" },
+  { zona: "fijos", letra: "F", color: COLOR_ZONA.fijos, titulo: "Fijos", subtitulo: "Con su dueño" },
+  { zona: "rotacion", letra: "R", color: COLOR_ZONA.rotacion, titulo: "Rotación", subtitulo: "Por la lista de espera (o esperándola)" },
+  { zona: "tomados", letra: "P", color: COLOR_ZONA.tomados, titulo: "Prestados", subtitulo: "Alguien lo tiene prestado ese día" },
+  { zona: "libres", letra: "L", color: COLOR_ZONA.libres, titulo: "Libres", subtitulo: "Disponibles para tomar" },
 ];
 
 // Grupo del plano: igual que la zona, pero un libre que espera la rotación (lista de espera) va en "Rotación"

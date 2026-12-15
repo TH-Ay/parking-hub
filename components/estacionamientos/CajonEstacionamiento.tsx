@@ -3,7 +3,7 @@
 // fijo aún sin dueño (punteado, solo admin) o especial (ej. Visitas).
 import { CircleParking, Users } from "lucide-react";
 import AutoCenital from "./AutoCenital";
-import type { EstadoDelDia, Puesto } from "./datosPrueba";
+import { COLOR_AUTO, type EstadoDelDia, type Puesto } from "./datosPrueba";
 
 type Props = {
   puesto: Puesto;
@@ -58,7 +58,7 @@ export default function CajonEstacionamiento({ puesto, estado, elegido, onElegir
   } else {
     centro = (
       <>
-        <AutoCenital className="h-16" color={estado.zona === "rotacion" ? "#ef9f27" : estado.zona === "tomados" ? "#8b5cf6" : "#378add"} />
+        <AutoCenital className="h-16" color={estado.zona === "rotacion" ? COLOR_AUTO.rotacion : estado.zona === "tomados" ? COLOR_AUTO.tomados : COLOR_AUTO.fijos} />
         <span className={chip}>{estado.quien}</span>
       </>
     );
