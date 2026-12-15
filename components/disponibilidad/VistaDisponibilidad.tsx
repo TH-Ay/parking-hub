@@ -15,6 +15,7 @@ import { esDeRotacion, estadoEn, liberadoEn, type Liberacion, type Puesto } from
 import { fechaTexto, hoyEnChile, lunesDe, sumarDias } from "@/components/estacionamientos/fechas";
 import { createClient } from "@/lib/supabase/client";
 import { mensajeError } from "@/lib/errores";
+import { diaSinLimite, limiteDeSemana, textoCupoLleno, usadosEnSemana, type ReglasLimite } from "@/lib/limiteSemanal";
 
 const sinSuscripcion = () => () => {};
 
@@ -69,11 +70,12 @@ export type Aviso = { id: number; texto: string };
 
 type Props = {
   puestos: Puesto[];
-  reservas: Reserva[]; // todas las reservas desde hoy (mías y de otros)
+  reservas: Reserva[]; // todas las reservas desde el lunes de esta semana (mías y de otros)
   avisos: Aviso[]; // mis avisos sin leer (ej. "Al final sí voy")
   yo: { id: string; nombre: string };
   miFijo: string | null; // número de mi puesto fijo, si tengo
   feriados: Record<string, string>; // fecha → nombre del feriado
+  reglas: ReglasLimite; // límite semanal al tomar (lo edita el admin en "Reglas de reserva")
 };
 
 export default function VistaDisponibilidad(props: Props) {
@@ -83,10 +85,14 @@ export default function VistaDisponibilidad(props: Props) {
   return <Vista hoy={hoy} {...props} />;
 }
 
-function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados }: Props & { hoy: string }) {
+function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados, reglas }: Props & { hoy: string }) {
   const router = useRouter();
   const supabase = createClient();
   const misTomados = reservas.filter((r) => r.mia && r.fecha >= hoy);
+  // Límite semanal (misma lógica que la BD, lib/limiteSemanal.ts): cuentan también los días ya pasados de la semana
+  const misFechas = reservas.filter((r) => r.mia).map((r) => r.fecha);
+  const usadosHoy = usadosEnSemana(hoy, misFechas, reglas);
+  const limiteHoy = limiteDeSemana(hoy, reglas);
   const fijo = miFijo ? puestos.find((p) => p.numero === miFijo)! : null;
   const libsFijo = fijo?.liberaciones ?? [];
   // Mis rotaciones / asignaciones (en curso o próximas): puestos que el admin o la rotación me asignaron por un periodo
@@ -203,12 +209,21 @@ function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados }: Props &
   // Mi puesto fijo en los días que lo liberé (turquesa, no se puede tomar)
   // Días en gris: feriados, y lo que está más allá del plazo para tomar (hasta el viernes de la próxima semana; misma regla que la BD)
   const limite = sumarDias(lunesDe(hoy), 11);
-  const cerradoEn = (fecha: string): Cerrado | null =>
-    feriados[fecha]
-      ? { texto: "Feriado", detalle: feriados[fecha] }
-      : fecha > limite
-        ? { texto: "Aún no se abre", detalle: `Se puede tomar hasta el ${fechaTexto(limite, { weekday: "long", day: "numeric", month: "long" })}` }
-        : null;
+  // Semana con el cupo usado: sus días (salvo los sin límite) también quedan en gris
+  const cerradoEn = (fecha: string): Cerrado | null => {
+    if (feriados[fecha]) return { texto: "Feriado", detalle: feriados[fecha] };
+    if (fecha > limite)
+      return { texto: "Aún no se abre", detalle: `Se puede tomar hasta el ${fechaTexto(limite, { weekday: "long", day: "numeric", month: "long" })}` };
+    const max = limiteDeSemana(fecha, reglas);
+    if (!diaSinLimite(fecha, reglas) && usadosEnSemana(fecha, misFechas, reglas) >= max)
+      return { texto: "Semana completa", detalle: textoCupoLleno(max) };
+    return null;
+  };
+  // Días sin límite: etiqueta "Sin límite" en el calendario (con el motivo, si hay)
+  const sinLimiteEn = (fecha: string): string | null => {
+    const d = diaSinLimite(fecha, reglas);
+    return d ? (d.motivo ? `Sin límite: ${d.motivo}` : "Este día no consume tu cupo semanal") : null;
+  };
 
   const propioEn = (fecha: string): Propio | null => {
     const mio = fijo && estadoEn(fijo, fecha).zona === "libres" ? fijo : miCedidoEn(fecha);
@@ -307,6 +322,7 @@ function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados }: Props &
             libresEn={libresEn}
             propioEn={propioEn}
             cerradoEn={cerradoEn}
+            sinLimiteEn={sinLimiteEn}
             onElegir={(p, f) => abrir("tomar", p, [f])}
           />
         </div>
@@ -317,6 +333,10 @@ function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados }: Props &
           <h2 className="flex items-center gap-2 text-lg font-semibold text-marca">
             <Car size={20} className="text-acento" /> Lo tuyo
           </h2>
+          {/* Cupo semanal para tomar (los días sin límite no cuentan) */}
+          <p className="mt-1 text-xs text-marca-gris">
+            Esta semana: usaste <b className="text-marca">{usadosHoy}</b> de {limiteHoy} {limiteHoy === 1 ? "día" : "días"} para tomar
+          </p>
           {/* Avisos (ej. "Al final sí voy"): la ✕ los marca como leídos */}
           {avisos.map((a) => (
             <div key={a.id} className="mt-3 flex items-start justify-between gap-2 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">

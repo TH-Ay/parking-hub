@@ -12,13 +12,15 @@ import TarjetaPuesto from "./TarjetaPuesto";
 import CalendarioAdmin from "./CalendarioAdmin";
 import { fechaCorta, fechaTexto, finDelTurno, habil, hoyEnChile, lunesDe, sumarDias } from "./fechas";
 import ListaEspera, { type EnLista } from "./ListaEspera";
+import ReglasReserva from "./ReglasReserva";
+import type { ReglasLimite } from "@/lib/limiteSemanal";
 import { useRol } from "@/lib/rol";
 import { accionesBD, type PersonaBD } from "./accionesBD";
 import { esDeRotacion, estadoAdminEn, estadoEn, programadoDe, type Asignacion, type Liberacion, type Puesto, type Zona } from "./datosPrueba";
 
 const sinSuscripcion = () => () => {};
 
-type Props = { puestos: Puesto[]; personas: PersonaBD[]; listaEspera: EnLista[]; feriados: Record<string, string> };
+type Props = { puestos: Puesto[]; personas: PersonaBD[]; listaEspera: EnLista[]; feriados: Record<string, string>; reglas: ReglasLimite };
 
 // ¿Está libre para rotar desde esa fecha hasta el fin de su turno? (misma regla que libre_para_rotar_en en Supabase)
 // = nadie asignado en ese mes, y: variable, o fijo con dueño liberado "para cualquiera" sin término o hasta el fin de ese mes o más.
@@ -59,7 +61,7 @@ function grupoEn(p: Puesto, fecha: string): Zona {
   return zona === "libres" && esDeRotacion(p, fecha) ? "rotacion" : zona;
 }
 
-function Plano({ hoy, puestos, personas, listaEspera, feriados }: Props & { hoy: string }) {
+function Plano({ hoy, puestos, personas, listaEspera, feriados, reglas }: Props & { hoy: string }) {
   const esAdmin = useRol() === "admin"; // recruiting: sin lista de espera
   const router = useRouter();
   const [aviso, setAviso] = useState("");
@@ -278,6 +280,7 @@ function Plano({ hoy, puestos, personas, listaEspera, feriados }: Props & { hoy:
   }
   const [elegido, setElegido] = useState(puestos[0].numero);
   const [esperaAbierta, setEsperaAbierta] = useState(false); // "Lista de espera" parte plegada
+  const [reglasAbiertas, setReglasAbiertas] = useState(false); // "Reglas de reserva" parte plegada
   const ficha = useRef<HTMLDivElement>(null);
 
   // Al elegir un puesto en el plano: muestra su ficha y sube la pantalla hasta ella
@@ -461,6 +464,19 @@ function Plano({ hoy, puestos, personas, listaEspera, feriados }: Props & { hoy:
             onAviso={mostrarAviso}
             abierto={esperaAbierta}
             onAlternar={() => setEsperaAbierta((a) => !a)}
+          />
+          )}
+          {esAdmin && (
+          <ReglasReserva
+            // al llegar datos nuevos de Supabase, el recuadro se vuelve a montar con las reglas reales
+            key={`${reglas.general}|${reglas.semanas.map((s) => s.id).join(",")}|${reglas.sinLimite.map((d) => d.id).join(",")}`}
+            reglas={reglas}
+            hoy={hoy}
+            bd={bd}
+            guardar={guardar}
+            onAviso={mostrarAviso}
+            abierto={reglasAbiertas}
+            onAlternar={() => setReglasAbiertas((a) => !a)}
           />
           )}
         </div>

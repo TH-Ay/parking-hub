@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import VistaDisponibilidad, { type Aviso, type Reserva } from "@/components/disponibilidad/VistaDisponibilidad";
 import { createClient } from "@/lib/supabase/server";
 import { leerPuestos } from "@/lib/puestosBD";
-import { hoyEnChile, sumarDias } from "@/components/estacionamientos/fechas";
+import { hoyEnChile, lunesDe, sumarDias } from "@/components/estacionamientos/fechas";
+import { leerReglasLimite } from "@/lib/limiteSemanal";
 
 export default function DisponibilidadPage() {
   return (
@@ -19,12 +20,15 @@ async function DisponibilidadDesdeSupabase() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const ayer = sumarDias(hoyEnChile(), -1); // reservas desde ayer (margen)
-  const [datos, { data: yo }, { data: reservas }, { data: avisos }] = await Promise.all([
+  // Reservas desde el lunes de esta semana (o ayer, si es antes): para contar el cupo semanal ya usado
+  const hoy = hoyEnChile();
+  const desde = [sumarDias(hoy, -1), lunesDe(hoy)].sort()[0];
+  const [datos, { data: yo }, { data: reservas }, { data: avisos }, reglas] = await Promise.all([
     leerPuestos(supabase),
     supabase.from("personas").select("id, nombre").eq("user_id", user?.id ?? "").maybeSingle(),
-    supabase.from("reservas").select("id, estacionamiento_id, persona_id, fecha").gte("fecha", ayer).order("fecha"),
+    supabase.from("reservas").select("id, estacionamiento_id, persona_id, fecha").gte("fecha", desde).order("fecha"),
     supabase.from("avisos").select("id, texto").eq("leido", false).order("created_at"),
+    leerReglasLimite(supabase), // límite semanal al tomar (lo edita el admin)
   ]);
   if (!datos || !yo) return <p className="text-rose-700">No se pudo cargar la disponibilidad.</p>;
 
@@ -46,6 +50,7 @@ async function DisponibilidadDesdeSupabase() {
       yo={yo}
       miFijo={datos.puestos.find((p) => p.tipo === "fijo" && p.duenoId === yo.id)?.numero ?? null}
       feriados={datos.feriados}
+      reglas={reglas}
     />
   );
 }

@@ -14,6 +14,22 @@ export function accionesBD(personas: PersonaBD[]) {
   const resultado = async (consulta: PromiseLike<{ error: { code?: string; message: string } | null }>) => mensajeError((await consulta).error);
 
   return {
+    // Reglas de reserva (límite semanal): general, por rango de semanas y días sin límite. La BD revisa traslapes.
+    guardarLimiteGeneral: (dias: number) =>
+      resultado(supabase.from("ajustes").upsert({ clave: "max_dias_semana", valor: dias })),
+    agregarLimiteSemanas: (desde: string, hasta: string, maxDias: number, motivo: string) =>
+      resultado(supabase.from("limite_semanas").insert({ desde, hasta, max_dias: maxDias, motivo: motivo.trim() || null })),
+    quitarLimiteSemanas: (id: number) => resultado(supabase.from("limite_semanas").delete().eq("id", id)),
+    agregarDiaSinLimite: (dia: { fecha: string } | { diaSemana: number }, motivo = "") =>
+      resultado(
+        supabase.from("dias_sin_limite").insert({
+          fecha: "fecha" in dia ? dia.fecha : null,
+          dia_semana: "diaSemana" in dia ? dia.diaSemana : null,
+          motivo: motivo.trim() || null,
+        }),
+      ),
+    quitarDiaSinLimite: (id: number) => resultado(supabase.from("dias_sin_limite").delete().eq("id", id)),
+
     // Reservas por hora (solo Especiales): la BD revisa horario, cruces y fechas pasadas
     reservarHora: (estId: number, fecha: string, desde: string, hasta: string, descripcion: string) =>
       resultado(supabase.from("reservas_horas").insert({ estacionamiento_id: estId, fecha, desde, hasta, descripcion })),
