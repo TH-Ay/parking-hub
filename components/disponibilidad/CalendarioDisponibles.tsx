@@ -28,13 +28,25 @@ type Props = {
   onElegir: (puesto: Puesto, fecha: string) => void; // el usuario tocó un puesto libre
   propioEn?: (fecha: string) => Propio | null;
   cerradoEn?: (fecha: string) => Cerrado | null;
+  sinLimiteEn?: SinLimiteEn;
 };
+// Día sin límite semanal (lo marca el admin en "Reglas de reserva"): devuelve el texto de ayuda, o null si tiene límite
+type SinLimiteEn = (fecha: string) => string | null;
+
+// Etiqueta pequeña "Sin límite" (no consume el cupo semanal)
+function EtiquetaSinLimite({ detalle }: { detalle: string }) {
+  return (
+    <span title={detalle} className="whitespace-nowrap rounded border border-acento/40 bg-acento/10 px-1 text-[10px] font-semibold text-acento">
+      Sin límite
+    </span>
+  );
+}
 
 // Solo días hábiles (lunes a viernes): la oficina no usa los estacionamientos el fin de semana
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie"];
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export default function CalendarioDisponibles({ hoy, libresEn, onElegir, propioEn = () => null, cerradoEn = () => null }: Props) {
+export default function CalendarioDisponibles({ hoy, libresEn, onElegir, propioEn = () => null, cerradoEn = () => null, sinLimiteEn = () => null }: Props) {
   const [vista, setVista] = useState<Vista>("mes");
   const [foco, setFoco] = useState(habil(hoy)); // fecha que se está mirando
 
@@ -97,12 +109,12 @@ export default function CalendarioDisponibles({ hoy, libresEn, onElegir, propioE
       </div>
 
       <div className="mt-4">
-        {vista === "mes" && <VistaMes foco={foco} hoy={hoy} libresEn={libresEn} onDia={abrirDia} cerradoEn={cerradoEn} />}
+        {vista === "mes" && <VistaMes foco={foco} hoy={hoy} libresEn={libresEn} onDia={abrirDia} cerradoEn={cerradoEn} sinLimiteEn={sinLimiteEn} />}
         {vista === "semana" && (
-          <VistaSemana lunes={lunes} hoy={hoy} libresEn={libresEn} onDia={abrirDia} onElegir={onElegir} propioEn={propioEn} cerradoEn={cerradoEn} />
+          <VistaSemana lunes={lunes} hoy={hoy} libresEn={libresEn} onDia={abrirDia} onElegir={onElegir} propioEn={propioEn} cerradoEn={cerradoEn} sinLimiteEn={sinLimiteEn} />
         )}
         {vista === "dia" && (
-          <VistaDia fecha={foco} hoy={hoy} libres={libresEn(foco)} onElegir={onElegir} propio={foco < hoy ? null : propioEn(foco)} cerrado={cerradoEn(foco)} />
+          <VistaDia fecha={foco} hoy={hoy} libres={libresEn(foco)} onElegir={onElegir} propio={foco < hoy ? null : propioEn(foco)} cerrado={cerradoEn(foco)} sinLimite={sinLimiteEn(foco)} />
         )}
       </div>
 
@@ -111,7 +123,13 @@ export default function CalendarioDisponibles({ hoy, libresEn, onElegir, propioE
   );
 }
 
-type VistaProps = { hoy: string; libresEn: (fecha: string) => Libre[]; onDia: (fecha: string) => void; cerradoEn: (fecha: string) => Cerrado | null };
+type VistaProps = {
+  hoy: string;
+  libresEn: (fecha: string) => Libre[];
+  onDia: (fecha: string) => void;
+  cerradoEn: (fecha: string) => Cerrado | null;
+  sinLimiteEn: SinLimiteEn;
+};
 type Elegir = (puesto: Puesto, fecha: string) => void; // tocar un puesto libre para tomarlo
 
 type Pasada = { id: number; direccion: 1 | -1 };
@@ -161,7 +179,7 @@ function Pista({ pasada }: { pasada: Pasada | null }) {
 }
 
 // Mes: cuadrícula de lunes a viernes; cada día dice cuántos libres hay
-function VistaMes({ foco, hoy, libresEn, onDia, cerradoEn }: VistaProps & { foco: string }) {
+function VistaMes({ foco, hoy, libresEn, onDia, cerradoEn, sinLimiteEn }: VistaProps & { foco: string }) {
   const { desde, hasta } = mesDe(foco);
   const dias: string[] = [];
   for (let f = desde; f <= hasta; f = sumarDias(f, 1)) if (esHabil(f)) dias.push(f);
@@ -177,6 +195,7 @@ function VistaMes({ foco, hoy, libresEn, onDia, cerradoEn }: VistaProps & { foco
         const pasado = f < hoy;
         const cerrado = pasado ? null : cerradoEn(f); // feriado o fuera de plazo: gris, sin libres
         const n = pasado || cerrado ? 0 : libresEn(f).length;
+        const sinLimite = pasado || cerrado ? null : sinLimiteEn(f);
         return (
           <button
             key={f}
@@ -186,7 +205,10 @@ function VistaMes({ foco, hoy, libresEn, onDia, cerradoEn }: VistaProps & { foco
               f === hoy ? "border-acento ring-1 ring-acento" : "border-black/10"
             } ${pasado ? "bg-black/[0.02] text-marca-gris/60" : cerrado ? "bg-black/[0.05] text-marca-gris" : n > 0 ? "bg-emerald-50" : "bg-white"}`}
           >
-            <span className={`text-sm font-semibold ${pasado || cerrado ? "" : "text-marca"}`}>{Number(f.slice(8))}</span>
+            <span className="flex w-full items-center justify-between gap-1">
+              <span className={`text-sm font-semibold ${pasado || cerrado ? "" : "text-marca"}`}>{Number(f.slice(8))}</span>
+              {sinLimite !== null && <EtiquetaSinLimite detalle={sinLimite} />}
+            </span>
             {cerrado && <span className="text-[11px] font-semibold text-marca-gris">{cerrado.texto}</span>}
             {!pasado && !cerrado &&
               (n > 0 ? (
@@ -216,6 +238,7 @@ function VistaSemana({
   onElegir,
   propioEn,
   cerradoEn,
+  sinLimiteEn,
 }: VistaProps & { lunes: string; onElegir: Elegir; propioEn: (fecha: string) => Propio | null }) {
   return (
     <div className="grid grid-cols-5 gap-1.5">
@@ -225,6 +248,7 @@ function VistaSemana({
         const cerrado = pasado ? null : cerradoEn(f); // feriado o fuera de plazo: gris, sin libres
         const libres = pasado || cerrado ? [] : libresEn(f);
         const propio = pasado ? null : propioEn(f);
+        const sinLimite = pasado || cerrado ? null : sinLimiteEn(f);
         return (
           <div
             key={f}
@@ -238,6 +262,7 @@ function VistaSemana({
               <span className={`text-lg font-semibold ${pasado ? "" : "text-marca"}`}>{Number(f.slice(8))}</span>
             </button>
             {cerrado && <span className="text-[11px] font-semibold text-marca-gris">{cerrado.texto}</span>}
+            {sinLimite !== null && <EtiquetaSinLimite detalle={sinLimite} />}
             {!pasado && !cerrado && libres.length === 0 && !propio && <span className="text-[11px] text-marca-gris">Sin libres</span>}
             {/* Tu puesto liberado (turquesa claro, no se toma) */}
             {propio && (
@@ -268,12 +293,34 @@ function VistaSemana({
 }
 
 // Día: los puestos libres dibujados como cajones vacíos sobre asfalto; al tocar uno se abre "¿Quieres tomar…?"
-function VistaDia(props: { fecha: string; hoy: string; libres: Libre[]; onElegir: Elegir; propio: Propio | null; cerrado: Cerrado | null }) {
-  const { fecha, hoy, libres, onElegir, propio, cerrado } = props;
+function VistaDia(props: {
+  fecha: string;
+  hoy: string;
+  libres: Libre[];
+  onElegir: Elegir;
+  propio: Propio | null;
+  cerrado: Cerrado | null;
+  sinLimite: string | null;
+}) {
+  const { fecha, hoy, libres, onElegir, propio, cerrado, sinLimite } = props;
   if (fecha < hoy) return <p className="py-10 text-center text-sm text-marca-gris">Este día ya pasó.</p>;
   if (cerrado) return <p className="py-10 text-center text-sm text-marca-gris">{cerrado.texto}: {cerrado.detalle}</p>;
-  if (libres.length === 0 && !propio) return <p className="py-10 text-center text-sm text-marca-gris">No hay estacionamientos libres este día.</p>;
+  // Aviso de día sin límite (arriba de los cajones)
+  const avisoSinLimite = sinLimite !== null && (
+    <p className="mb-2 flex items-center gap-2 text-xs text-marca-gris">
+      <EtiquetaSinLimite detalle={sinLimite} /> {sinLimite}
+    </p>
+  );
+  if (libres.length === 0 && !propio)
+    return (
+      <div className="py-10 text-center text-sm text-marca-gris">
+        {avisoSinLimite && <div className="flex justify-center">{avisoSinLimite}</div>}
+        No hay estacionamientos libres este día.
+      </div>
+    );
   return (
+    <>
+    {avisoSinLimite}
     <div className="overflow-hidden rounded-xl shadow-inner" style={ASFALTO}>
       <div className="grid grid-cols-2 px-3 pt-3 sm:grid-cols-3 xl:grid-cols-5">
         {/* Tu puesto liberado: borde punteado turquesa, no se puede tomar */}
@@ -313,5 +360,6 @@ function VistaDia(props: { fecha: string; hoy: string; libres: Libre[]; onElegir
         <div className="w-full border-t-4 border-dashed border-amber-300/80" />
       </div>
     </div>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import PlanoEstacionamientos from "@/components/estacionamientos/PlanoEstacionam
 import { SoloAdmin } from "@/lib/rol";
 import { createClient } from "@/lib/supabase/server";
 import { leerPuestos } from "@/lib/puestosBD";
+import { leerReglasLimite } from "@/lib/limiteSemanal";
 import type { EnLista } from "@/components/estacionamientos/ListaEspera";
 import { hoyEnChile, sumarDias } from "@/components/estacionamientos/fechas";
 
@@ -20,11 +21,12 @@ export default function EstacionamientosPage() {
 
 async function PlanoDesdeSupabase() {
   const supabase = await createClient();
-  const [datos, { data: lista }, { data: horas }] = await Promise.all([
+  const [datos, { data: lista }, { data: horas }, reglas] = await Promise.all([
     leerPuestos(supabase),
     supabase.from("lista_espera").select("persona_id, orden, saltar").order("orden"), // lista de espera de la rotación
     // Reservas por hora de los Especiales (desde hace 2 meses; solo admin y recruiting las pueden leer)
     supabase.from("reservas_horas").select("id, estacionamiento_id, fecha, desde, hasta, descripcion, creado_por").gte("fecha", sumarDias(hoyEnChile(), -60)).order("desde"),
+    leerReglasLimite(supabase), // reglas de reserva (límite semanal)
   ]);
   if (!datos) return <p className="text-rose-700">No se pudieron cargar los estacionamientos.</p>;
   for (const p of datos.puestos) {
@@ -41,5 +43,5 @@ async function PlanoDesdeSupabase() {
     orden: l.orden,
     saltar: l.saltar,
   }));
-  return <PlanoEstacionamientos puestos={datos.puestos} personas={datos.personas} listaEspera={listaEspera} feriados={datos.feriados} />;
+  return <PlanoEstacionamientos puestos={datos.puestos} personas={datos.personas} listaEspera={listaEspera} feriados={datos.feriados} reglas={reglas} />;
 }

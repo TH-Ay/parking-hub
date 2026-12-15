@@ -76,7 +76,13 @@ Las reglas importantes las hace cumplir la **base de datos**: aunque alguien se 
 **Al tomar un día**
 - Solo de lunes a viernes, sin fechas pasadas y sin feriados (tabla de feriados de Chile 2026–2027; **hay que cargar los años siguientes**).
 - Solo esta semana y la siguiente (hasta el viernes de la próxima). Más allá se ve "Aún no se abre".
-- Máximo **1 día por semana** por persona.
+- Máximo **N días por semana** (lunes a viernes) por persona, **configurable por el admin** en Estacionamientos → recuadro "Reglas de reserva" (migración v2_20):
+  - **Límite general** (parte en 1).
+  - **Límite por rango de semanas** (desde una semana hasta otra, puede ser una sola): N días por persona en esas semanas. Los rangos no se pueden cruzar.
+  - **Días sin límite**: una fecha puntual, o un día de la semana para todas las semanas (ej. todos los viernes). Se pueden tomar aunque la persona ya usó su cupo, y **no consumen cupo**.
+  - Qué límite aplica a una fecha: día sin límite → sin límite; si no → el del rango de semanas que la contenga; si no hay rango → el general.
+  - En Disponibilidad la persona ve "Esta semana: usaste X de N días", los días de una semana con cupo lleno en gris ("Semana completa") y los días sin límite con la etiqueta "Sin límite". La misma lógica está en `lib/limiteSemanal.ts` y en la BD (`validar_reserva`).
+- **No hay** regla de días seguidos (se quitó en la v2_6).
 - Una persona no puede tener dos puestos el mismo día (excepto cuentas con "varios puestos", como Clientes).
 - No se toma un puesto "Esperando rotación" ni un fijo sin dueño.
 
@@ -166,14 +172,16 @@ Las reglas importantes las hace cumplir la **base de datos**: aunque alguien se 
 | `avisos` | Mensajes dentro de la app. |
 | `lista_espera` | Orden y "saltar". |
 | `feriados` | Feriados de Chile. |
-| `ajustes` | Valores editables (ej. el 50% de la regla pendiente). |
+| `ajustes` | Valores editables (ej. el 50% de la regla pendiente; `max_dias_semana` = límite general al tomar, que todos pueden leer). |
+| `limite_semanas` | Límite de días por semana para un rango de semanas (`desde` = lunes, `hasta` = viernes, `max_dias`, `motivo`). Sin cruces. |
+| `dias_sin_limite` | Días sin límite semanal: `fecha` puntual o `dia_semana` (1 = lunes … 5 = viernes), `motivo`. |
 | `secretos` | Claves internas (sin acceso desde la app). |
 
-**Funciones y triggers importantes:** `validar_reserva` (reglas al tomar), `validar_periodo` (reglas al programar, préstamo encima, "No voy" de rotación), `al_recuperar` (avisos y limpieza al cancelar o acortar), `libre_para_tomar`, `tiene_puesto`, `cedido`, `es_de_rotacion`, `libre_para_rotar_en`, `inicio_turno` / `fin_turno` / `mes_del_turno`, `asignar_rotacion`, `correr_rotacion`, `cambiar_persona`, `quitar_reserva`, `recordatorio_fijos`, `es_admin`, `mi_persona_id`, `hoy_chile`.
+**Funciones y triggers importantes:** `validar_reserva` (reglas al tomar), `es_dia_sin_limite` / `limite_de_semana` (límite semanal), `validar_periodo` (reglas al programar, préstamo encima, "No voy" de rotación), `al_recuperar` (avisos y limpieza al cancelar o acortar), `libre_para_tomar`, `tiene_puesto`, `cedido`, `es_de_rotacion`, `libre_para_rotar_en`, `inicio_turno` / `fin_turno` / `mes_del_turno`, `asignar_rotacion`, `correr_rotacion`, `cambiar_persona`, `quitar_reserva`, `recordatorio_fijos`, `es_admin`, `mi_persona_id`, `hoy_chile`.
 
 **Permisos (RLS):** todas las personas con sesión leen. Cada una inserta y borra solo lo suyo. El admin puede todo. **La protección real está en la base de datos**; la pantalla solo esconde botones.
 
-**Migraciones:** `supabase/migracion_v2.sql` y luego `v2_1` … `v2_17`, en orden. Cada una dice arriba qué cambia. Se aplican **a mano** en Supabase → SQL Editor → Run. `schema.sql` es la versión 1, solo como referencia histórica. Una mejora que toque reglas casi siempre necesita una migración nueva (`v2_18`, …) que **reemplaza la función completa** partiendo de su última versión.
+**Migraciones:** `supabase/migracion_v2.sql` y luego `v2_1` … `v2_20`, en orden. Cada una dice arriba qué cambia. Se aplican **a mano** en Supabase → SQL Editor → Run. `schema.sql` es la versión 1, solo como referencia histórica. Una mejora que toque reglas casi siempre necesita una migración nueva (`v2_21`, …) que **reemplaza la función completa** partiendo de su última versión.
 
 **Publicación:** cada cambio se trabaja en una **rama** (ej. `cambios-19nov`) → se prueba en `localhost:3000` (`npm run dev`) → pull request a `main` en GitHub → al unirlo, **Vercel publica solo**. Variables en Vercel: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. En local van en `.env.local` (no se sube; la plantilla está en `.env.example`).
 
