@@ -2,10 +2,11 @@
 // Recuadro plegable "Reglas de reserva" (columna derecha del plano, solo admin).
 // Límite de días por semana (lunes a viernes) que una persona puede TOMAR:
 //   · general (ajustes.max_dias_semana) · por rango de semanas (limite_semanas) · días sin límite (dias_sin_limite).
+// Además: hora límite para SOLTAR el día de hoy (ajustes.hora_limite_soltar, en minutos; migracion_v2_21.sql).
 // La lógica compartida está en lib/limiteSemanal.ts; la BD (validar_reserva, migracion_v2_20.sql) es la protección real.
 import { useState } from "react";
 import { CalendarRange, ChevronDown, X } from "lucide-react";
-import type { ReglasLimite } from "@/lib/limiteSemanal";
+import { minutosDeHora, textoHora, type ReglasLimite } from "@/lib/limiteSemanal";
 import type { accionesBD } from "./accionesBD";
 import { fechaCorta, lunesDe, sumarDias } from "./fechas";
 
@@ -34,6 +35,7 @@ export default function ReglasReserva({ reglas, hoy, bd, guardar, onAviso, abier
   const [motivoRango, setMotivoRango] = useState("");
   const [fecha, setFecha] = useState("");
   const [motivoFecha, setMotivoFecha] = useState("");
+  const [horaSoltar, setHoraSoltar] = useState(textoHora(reglas.horaLimiteSoltar));
 
   const porDia = (n: number) => reglas.sinLimite.find((d) => d.diaSemana === n);
   const fechas = reglas.sinLimite.filter((d) => d.fecha);
@@ -43,6 +45,12 @@ export default function ReglasReserva({ reglas, hoy, bd, guardar, onAviso, abier
     const n = Number(general);
     if (!Number.isInteger(n) || n < 1 || n > 5) return onAviso("El límite general debe ser un número de 1 a 5");
     guardar(bd.guardarLimiteGeneral(n), `Límite general: ${n} ${n === 1 ? "día" : "días"} por semana`);
+  }
+
+  function guardarHoraSoltar() {
+    const minutos = minutosDeHora(horaSoltar);
+    if (minutos === null) return onAviso("Elige una hora válida (HH:MM)");
+    guardar(bd.guardarHoraLimiteSoltar(minutos), `Hoy se puede soltar hasta las ${textoHora(minutos)}`);
   }
 
   function agregarRango() {
@@ -186,6 +194,19 @@ export default function ReglasReserva({ reglas, hoy, bd, guardar, onAviso, abier
               <input placeholder="Motivo (opcional)" value={motivoFecha} onChange={(e) => setMotivoFecha(e.target.value)} className={`${campo} min-w-0 flex-1`} />
               <button onClick={agregarFecha} className={botonAcento}>
                 Agregar
+              </button>
+            </div>
+          </div>
+
+          {/* 4. Hora límite para soltar */}
+          <div className="space-y-1.5">
+            <p className="font-semibold">Hora límite para soltar el día de hoy</p>
+            <p className="text-marca-gris">Después de esa hora nadie puede soltar el día de hoy, y los días pasados nunca. Tú sí puedes quitar cualquier día.</p>
+            <div className="flex items-center gap-2">
+              <input type="time" step={60} value={horaSoltar} onChange={(e) => setHoraSoltar(e.target.value)} className={campo} />
+              <span className="text-marca-gris">hora de Chile</span>
+              <button onClick={guardarHoraSoltar} disabled={horaSoltar === textoHora(reglas.horaLimiteSoltar)} className={`ml-auto ${botonAcento}`}>
+                Guardar
               </button>
             </div>
           </div>

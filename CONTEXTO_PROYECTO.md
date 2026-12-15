@@ -4,7 +4,7 @@
 > - **Personas que no son de TI** y quieren entender cómo funciona la app para pedir mejoras.
 > - **Quien programa** (una persona o una IA como Claude) y necesita saber cómo está armada antes de cambiarla.
 >
-> Actualizado: 19-nov-2026. Aquí no hay nombres reales, correos ni claves: esos datos viven solo en Supabase y en la configuración de cada servicio.
+> Actualizado: 15-dic-2026. Aquí no hay nombres reales, correos ni claves: esos datos viven solo en Supabase y en la configuración de cada servicio.
 
 ---
 
@@ -29,7 +29,7 @@ TheHouse tiene **20 estacionamientos** y más personas que puestos. La app reemp
 | **Liberar / "No voy"** | El dueño (o quien tiene un préstamo o rotación) avisa que no lo usará ciertos días. Esos días otra persona lo puede usar. |
 | **Recuperar / "Al final sí voy"** | Deshacer una liberación. Si alguien ya lo había tomado, se le cancela y recibe un aviso. |
 | **Tomar** | Una persona reserva un puesto libre por **un día**. Gana el primero que lo toma. |
-| **Soltar** | Devolver un día que tomaste. |
+| **Soltar** | Devolver un día que tomaste. Solo días que no han pasado; el día de hoy, solo hasta la hora límite (10:00 por defecto). |
 | **Para todos / día a día** | Lo libre lo puede tomar cualquiera, día a día. Es lo que pasa por defecto. |
 | **Para rotación / Esperando rotación** | Un puesto libre por mucho tiempo que **no** se toma día a día: espera a que la lista de espera lo reparta. |
 | **Préstamo** | El admin le da un puesto a **una persona** por un periodo (un día, una semana, lo que sea). Aparece en "Prestados". |
@@ -85,6 +85,13 @@ Las reglas importantes las hace cumplir la **base de datos**: aunque alguien se 
 - **No hay** regla de días seguidos (se quitó en la v2_6).
 - Una persona no puede tener dos puestos el mismo día (excepto cuentas con "varios puestos", como Clientes).
 - No se toma un puesto "Esperando rotación" ni un fijo sin dueño.
+
+**Al soltar un día tomado** (migración v2_21)
+- No se puede soltar un día que ya pasó ("No puedes soltar un día que ya pasó").
+- El día de hoy solo se puede soltar **hasta la hora límite** (hora de Chile; 10:00 por defecto): "Solo puedes soltar el día de hoy hasta las HH:MM". Así nadie suelta un día ya usado para recuperar cupo semanal.
+- La hora límite la edita el admin en "Reglas de reserva" → "Hora límite para soltar el día de hoy" (se guarda en `ajustes.hora_limite_soltar` en minutos: 600 = 10:00).
+- En "Lo tuyo", después de la hora límite el día de hoy muestra en gris "Ya no se puede soltar (después de las HH:MM)". La misma regla está en `lib/limiteSemanal.ts` (`puedeSoltar`) y en la BD (trigger `validar_soltar`).
+- **No aplica** al admin (quita cualquier día a cualquier hora), a "Al final sí voy" ni a las limpiezas automáticas (bajas, cambios de dueño, rotación, préstamo encima, cambiar persona). Tampoco a las reservas por hora de los Especiales.
 
 **Liberar y recuperar**
 - El dueño libera con "No voy" (un rango o "cada semana"). Por defecto queda **para todos**.
@@ -172,16 +179,16 @@ Las reglas importantes las hace cumplir la **base de datos**: aunque alguien se 
 | `avisos` | Mensajes dentro de la app. |
 | `lista_espera` | Orden y "saltar". |
 | `feriados` | Feriados de Chile. |
-| `ajustes` | Valores editables (ej. el 50% de la regla pendiente; `max_dias_semana` = límite general al tomar, que todos pueden leer). |
+| `ajustes` | Valores editables (ej. el 50% de la regla pendiente; `max_dias_semana` = límite general al tomar y `hora_limite_soltar` = hora límite para soltar hoy, en minutos; ambas las pueden leer todos). |
 | `limite_semanas` | Límite de días por semana para un rango de semanas (`desde` = lunes, `hasta` = viernes, `max_dias`, `motivo`). Sin cruces. |
 | `dias_sin_limite` | Días sin límite semanal: `fecha` puntual o `dia_semana` (1 = lunes … 5 = viernes), `motivo`. |
 | `secretos` | Claves internas (sin acceso desde la app). |
 
-**Funciones y triggers importantes:** `validar_reserva` (reglas al tomar), `es_dia_sin_limite` / `limite_de_semana` (límite semanal), `validar_periodo` (reglas al programar, préstamo encima, "No voy" de rotación), `al_recuperar` (avisos y limpieza al cancelar o acortar), `libre_para_tomar`, `tiene_puesto`, `cedido`, `es_de_rotacion`, `libre_para_rotar_en`, `inicio_turno` / `fin_turno` / `mes_del_turno`, `asignar_rotacion`, `correr_rotacion`, `cambiar_persona`, `quitar_reserva`, `recordatorio_fijos`, `es_admin`, `mi_persona_id`, `hoy_chile`.
+**Funciones y triggers importantes:** `validar_reserva` (reglas al tomar), `validar_soltar` / `hora_limite_soltar` (reglas al soltar), `es_dia_sin_limite` / `limite_de_semana` (límite semanal), `validar_periodo` (reglas al programar, préstamo encima, "No voy" de rotación), `al_recuperar` (avisos y limpieza al cancelar o acortar), `libre_para_tomar`, `tiene_puesto`, `cedido`, `es_de_rotacion`, `libre_para_rotar_en`, `inicio_turno` / `fin_turno` / `mes_del_turno`, `asignar_rotacion`, `correr_rotacion`, `cambiar_persona`, `quitar_reserva`, `recordatorio_fijos`, `es_admin`, `mi_persona_id`, `hoy_chile`.
 
 **Permisos (RLS):** todas las personas con sesión leen. Cada una inserta y borra solo lo suyo. El admin puede todo. **La protección real está en la base de datos**; la pantalla solo esconde botones.
 
-**Migraciones:** `supabase/migracion_v2.sql` y luego `v2_1` … `v2_20`, en orden. Cada una dice arriba qué cambia. Se aplican **a mano** en Supabase → SQL Editor → Run. `schema.sql` es la versión 1, solo como referencia histórica. Una mejora que toque reglas casi siempre necesita una migración nueva (`v2_21`, …) que **reemplaza la función completa** partiendo de su última versión.
+**Migraciones:** `supabase/migracion_v2.sql` y luego `v2_1` … `v2_21`, en orden. Cada una dice arriba qué cambia. Se aplican **a mano** en Supabase → SQL Editor → Run. `schema.sql` es la versión 1, solo como referencia histórica. Una mejora que toque reglas casi siempre necesita una migración nueva (`v2_22`, …) que **reemplaza la función completa** partiendo de su última versión.
 
 **Publicación:** cada cambio se trabaja en una **rama** (ej. `cambios-19nov`) → se prueba en `localhost:3000` (`npm run dev`) → pull request a `main` en GitHub → al unirlo, **Vercel publica solo**. Variables en Vercel: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`. En local van en `.env.local` (no se sube; la plantilla está en `.env.example`).
 

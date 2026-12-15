@@ -15,14 +15,41 @@ import { esDeRotacion, estadoEn, liberadoEn, type Liberacion, type Puesto } from
 import { fechaTexto, hoyEnChile, lunesDe, sumarDias } from "@/components/estacionamientos/fechas";
 import { createClient } from "@/lib/supabase/client";
 import { mensajeError } from "@/lib/errores";
-import { diaSinLimite, limiteDeSemana, textoCupoLleno, usadosEnSemana, type ReglasLimite } from "@/lib/limiteSemanal";
+import {
+  diaSinLimite,
+  limiteDeSemana,
+  minutosAhoraChile,
+  puedeSoltar,
+  textoCupoLleno,
+  textoHora,
+  usadosEnSemana,
+  type ReglasLimite,
+} from "@/lib/limiteSemanal";
 
 const sinSuscripcion = () => () => {};
+// Revisa la hora cada 30 s: así "Soltar" desaparece sola al llegar la hora límite
+const cadaMedioMinuto = (aviso: () => void) => {
+  const t = setInterval(aviso, 30_000);
+  return () => clearInterval(t);
+};
 
 // Un puesto tuyo dibujado como cajón sobre asfalto, con tu auto (color acento) estacionado.
 // Sin número = cajón vacío ("No tienes nada tomado"). Si son varios días seguidos, van juntos en un cajón.
 // sinAuto = el cajón espera al autito que viene manejando (se ve vacío hasta que llega)
-function CajonTuyo({ numero, fechas = [], onSoltar, sinAuto = false }: { numero?: string; fechas?: string[]; onSoltar?: () => void; sinAuto?: boolean }) {
+// sinSoltar = ningún día del cajón se puede soltar ya (texto con la hora límite, ej. "10:00")
+function CajonTuyo({
+  numero,
+  fechas = [],
+  onSoltar,
+  sinAuto = false,
+  sinSoltar,
+}: {
+  numero?: string;
+  fechas?: string[];
+  onSoltar?: () => void;
+  sinAuto?: boolean;
+  sinSoltar?: string;
+}) {
   // 1 día: "martes, 17 de noviembre"; varios: "martes 17 y miércoles 18 de noviembre"
   const cuando =
     fechas.length === 1
@@ -49,12 +76,16 @@ function CajonTuyo({ numero, fechas = [], onSoltar, sinAuto = false }: { numero?
           <>
             <p className="text-sm font-semibold text-white">Tienes tomado el {numero}</p>
             <p className="text-xs text-white/70">{cuando}</p>
-            <button
-              onClick={onSoltar}
-              className="mt-2 self-center rounded-md border border-white/40 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/10 @[15rem]:self-start"
-            >
-              Soltar
-            </button>
+            {sinSoltar ? (
+              <p className="mt-2 text-xs text-white/50">Ya no se puede soltar (después de las {sinSoltar})</p>
+            ) : (
+              <button
+                onClick={onSoltar}
+                className="mt-2 self-center rounded-md border border-white/40 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/10 @[15rem]:self-start"
+              >
+                Soltar
+              </button>
+            )}
           </>
         ) : (
           <p className="text-sm text-white/70">No tienes nada tomado.</p>
@@ -89,6 +120,9 @@ function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados, reglas }:
   const router = useRouter();
   const supabase = createClient();
   const misTomados = reservas.filter((r) => r.mia && r.fecha >= hoy);
+  // Soltar (misma regla que la BD, v2_21): días pasados nunca; hoy solo antes de la hora límite
+  const ahora = useSyncExternalStore(cadaMedioMinuto, minutosAhoraChile, () => 0);
+  const soltable = (fecha: string) => puedeSoltar(fecha, hoy, ahora, reglas.horaLimiteSoltar);
   // Límite semanal (misma lógica que la BD, lib/limiteSemanal.ts): cuentan también los días ya pasados de la semana
   const misFechas = reservas.filter((r) => r.mia).map((r) => r.fecha);
   const usadosHoy = usadosEnSemana(hoy, misFechas, reglas);
@@ -389,7 +423,9 @@ function Vista({ hoy, puestos, reservas, avisos, yo, miFijo, feriados, reglas }:
                     key={g.numero + g.fechas[0]}
                     numero={g.numero}
                     fechas={g.fechas}
-                    onSoltar={() => abrir("soltar", puestos.find((p) => p.numero === g.numero)!, g.fechas)}
+                    // La ventana ofrece solo los días que aún se pueden soltar
+                    onSoltar={() => abrir("soltar", puestos.find((p) => p.numero === g.numero)!, g.fechas.filter(soltable))}
+                    sinSoltar={g.fechas.some(soltable) ? undefined : textoHora(reglas.horaLimiteSoltar)}
                     sinAuto={pendiente?.numero === g.numero && g.fechas.includes(pendiente.fecha)}
                   />
                 ))
