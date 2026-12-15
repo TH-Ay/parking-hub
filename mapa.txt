@@ -75,4 +75,5 @@ lib/roles.ts - roles (admin/usuario/recruiting), nombres y conversión
 components/estacionamientos/AgendaHoras.tsx - agenda por hora del Especial (08-20, 30 min)
 supabase/migracion_v2_20.sql - límite semanal gestionable: general, por semanas, días sin límite
 lib/limiteSemanal.ts - lógica del límite semanal (misma que la BD) y lectura de las reglas
-components/estacionamientos/ReglasReserva.tsx - recuadro admin "Reglas de reserva" (límite semanal)
+components/estacionamientos/ReglasReserva.tsx - recuadro admin "Reglas de reserva" (límite semanal y hora límite para soltar)
+supabase/migracion_v2_21.sql - soltar: no días pasados; hoy solo hasta la hora límite (ajustes)

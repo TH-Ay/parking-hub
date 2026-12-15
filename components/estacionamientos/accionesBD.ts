@@ -17,6 +17,9 @@ export function accionesBD(personas: PersonaBD[]) {
     // Reglas de reserva (límite semanal): general, por rango de semanas y días sin límite. La BD revisa traslapes.
     guardarLimiteGeneral: (dias: number) =>
       resultado(supabase.from("ajustes").upsert({ clave: "max_dias_semana", valor: dias })),
+    // Hora límite para soltar el día de hoy, en minutos del día (600 = 10:00). La BD la usa en validar_soltar (v2_21).
+    guardarHoraLimiteSoltar: (minutos: number) =>
+      resultado(supabase.from("ajustes").upsert({ clave: "hora_limite_soltar", valor: minutos })),
     agregarLimiteSemanas: (desde: string, hasta: string, maxDias: number, motivo: string) =>
       resultado(supabase.from("limite_semanas").insert({ desde, hasta, max_dias: maxDias, motivo: motivo.trim() || null })),
     quitarLimiteSemanas: (id: number) => resultado(supabase.from("limite_semanas").delete().eq("id", id)),
