@@ -77,3 +77,4 @@ supabase/migracion_v2_20.sql - límite semanal gestionable: general, por semanas
 lib/limiteSemanal.ts - lógica del límite semanal (misma que la BD) y lectura de las reglas
 components/estacionamientos/ReglasReserva.tsx - recuadro admin "Reglas de reserva" (límite semanal y hora límite para soltar)
 supabase/migracion_v2_21.sql - soltar: no días pasados; hoy solo hasta la hora límite (ajustes)
+supabase/migracion_v2_22.sql - ocupación pública: prestados y rotación por día, sin nombres (+ consulta de chequeo comentada)
